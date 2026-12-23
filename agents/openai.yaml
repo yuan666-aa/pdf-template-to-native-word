@@ -1,0 +1,4 @@
+interface:
+  display_name: "PDF模板原样转Word"
+  short_description: "保留报告模板的版式、方框和评分栏，制作可编辑 Word 文档"
+  default_prompt: "使用 $pdf-template-to-native-word，将指导书对应内容插入原有报告模板，保留原版式并校验 Word。"
