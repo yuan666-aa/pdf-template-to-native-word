@@ -77,5 +77,5 @@ w:sz 单位为 1/8 磅，因此 0.5 pt = 4；w:space 单位为整 pt。可根据
 
 同时设置 run.font.name 和 rFonts/@w:eastAsia。按实际源 PDF 确定宋体、黑体、华文行楷或其他字体，以及字重和颜色。纯黑源线及字使用 000000；源校徽颜色保留原样。使用原生文字避免栅格化造成细字发虚。
 
-图片放在正文 p.add_run().add_picture(...)，默认为嵌入型（inline）；只指定宽度保持比例，或按源图测量宽高。图像宽度不超过正文内宽。让可扩展段落使用单倍或 at least 行距；固定的 EXACTLY 行距很容易让后来插入的嵌入型图像超框或裁切。实际验证插图的 y0/y1 都应落在可书写区域内。
+图片放在正文嵌入型（inline）段落，调用 native_word_layout.py 的 add_fitted_picture，传入裁剪清单中的实际 source_size_pt 与报告可用宽高。函数按比例同时限制宽、高，当前页空间不足时移到续页；过度缩小会触发复核。让可扩展段落使用单倍或 at least 行距；固定的 EXACTLY 行距很容易让后来插入的嵌入型图像超框或裁切。实际验证插图的 y0/y1 都应落在可书写区域内。具体裁剪、剩余空间计算和超框检查见 [content-and-verification.md](content-and-verification.md)。
 

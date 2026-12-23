@@ -1,9 +1,12 @@
 """Reusable native Word layout helpers; coordinates and lengths are in points."""
+from math import isfinite
+import re
+
 from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_LINE_SPACING
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt
-import re
 
 
 def _element(tag, attributes):
@@ -142,4 +145,45 @@ def configure_table_grid(table, widths, *, center=True, indent=0,
     for row in table.rows:
         for cell, width in zip(row.cells, widths):
             cell.width = Pt(width)
+
+
+def fit_picture_size(source_size, max_width, max_height):
+    """Return (width_pt, height_pt, scale), preserving aspect and native size.
+
+    Bounds describe the space available to the image itself, after reserving
+    any caption, paragraph leading, and cell padding. Never upscale.
+    """
+    width, height = source_size
+    if any(not isfinite(value) or value <= 0
+           for value in (width, height, max_width, max_height)):
+        raise ValueError("Picture size and both available dimensions must be positive")
+    scale = min(1.0, max_width / width, max_height / height)
+    return width * scale, height * scale, scale
+
+
+def add_fitted_picture(paragraph, image_path, source_size, *, max_width,
+                       max_height, remaining_height=None, min_scale=0.75):
+    """Insert an inline image in its own paragraph without clipping.
+
+    Use a normal flowing body paragraph. If a picture fits a full continuation
+    page but not the space left on the current page, start a new page. A caller
+    working inside a fixed first-page or grading table should instead put the
+    picture into the continuation section. Reject a too-small fit for review.
+    """
+    if paragraph.text.strip() or paragraph._p.xpath(".//w:drawing | .//w:object"):
+        raise ValueError("Use a dedicated, empty picture paragraph")
+    if not 0 < min_scale <= 1:
+        raise ValueError("min_scale must be greater than zero and at most one")
+    if remaining_height is not None and (not isfinite(remaining_height) or remaining_height < 0):
+        raise ValueError("remaining_height must be nonnegative")
+    width, height, scale = fit_picture_size(source_size, max_width, max_height)
+    if scale < min_scale:
+        raise ValueError("Picture needs a larger page area or a reviewed, safe split")
+    if remaining_height is not None and height > remaining_height:
+        if paragraph._p.xpath("ancestor::w:tc"):
+            raise ValueError("Place the picture in a continuation section outside the table")
+        paragraph.paragraph_format.page_break_before = True
+    paragraph.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
+    paragraph.paragraph_format.keep_together = True
+    return paragraph.add_run().add_picture(str(image_path), width=Pt(width), height=Pt(height))
 
